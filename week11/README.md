@@ -32,6 +32,14 @@ kubectl exec deployment/guestbook -- printenv APP_TITLE THEME_COLOR REDIS_HOST
 
 첫 명령은 내 터미널에 비밀번호를 출력하므로 혼자 확인할 때만 실행한다. base64는 암호화가 아니다.
 
+```bash
+echo -n devops1234 | base64
+echo ZGV2b3BzMTIzNA== | base64 -d; echo
+echo devops1234 | base64
+```
+
+마지막 줄은 `echo`가 줄바꿈도 넣어서 인코딩 결과가 달라지는지 보는 실험이다.
+
 ## 설정을 바꿔 보기
 
 ```bash

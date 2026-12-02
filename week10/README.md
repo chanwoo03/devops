@@ -11,6 +11,7 @@ cd ~/devops
 minikube start --driver=docker
 kubectl get nodes
 kubectl config current-context
+kubectl api-resources | grep -E '^deployments|^services'
 cat week10/deployment.yaml
 cat week10/service.yaml
 kubectl apply -f week10/deployment.yaml --dry-run=server

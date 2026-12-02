@@ -2,6 +2,22 @@
 
 Ubuntu에서 minikube를 사용했다. 아래 명령은 순서대로 하나씩 실행한다. `$`는 입력하지 않는다.
 
+## 설치가 안 된 새 Ubuntu에서만
+
+나는 이미 설치되어 있어서 다시 실행할 필요는 없다. 새 환경에서는 교안의 설치 명령을 쓴다.
+
+```bash
+K8SVER=$(curl -L -s https://dl.k8s.io/release/stable.txt)
+curl -LO "https://dl.k8s.io/release/${K8SVER}/bin/linux/amd64/kubectl"
+sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+rm kubectl
+curl -LO https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64
+sudo install minikube-linux-amd64 /usr/local/bin/minikube
+rm minikube-linux-amd64
+kubectl version --client
+minikube version
+```
+
 ## 클러스터 확인
 
 ```bash
@@ -15,6 +31,8 @@ kubectl config get-contexts
 kubectl get nodes
 kubectl get nodes -o wide
 kubectl cluster-info
+kubectl get namespaces
+kubectl get pods -n kube-system
 kubectl get pods -A
 ```
 
@@ -119,3 +137,5 @@ kubectl get pods -w
 - 8080은 Docker nginx가 쓰고 있었다. `docker ps`에서 어느 컨테이너인지 확인했다.
 
 명령형은 `kubectl run`처럼 지금 만들라고 지시한다. 선언형은 YAML에 원하는 상태를 적고 `kubectl apply -f`로 반영한다. Deployment가 Pod 수를 계속 맞춰 주는 것도 확인한다.
+
+Docker에서 `docker inspect web`의 `web`은 컨테이너 이름이다. `kubectl describe pod mynginx`의 `mynginx`는 Pod 이름이다. `docker exec -it web sh`의 `sh`는 컨테이너 안에서 실행할 셸이다.
