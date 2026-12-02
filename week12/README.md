@@ -59,13 +59,13 @@ gh run list --limit 5
 이미지 태그는 커밋 해시로 확인한다. Actions가 이미지를 올린 뒤 수동 배포까지 해보려면 아래 명령을 쓴다.
 
 ```bash
-git rev-parse --short HEAD
+IMAGE_TAG=$(git rev-parse --short=7 HEAD)
 kubectl get deploy guestbook -o jsonpath='{.spec.template.spec.containers[*].name}'; echo
-kubectl set image deployment/guestbook web=ghcr.io/chanwoo03/guestbook:<위에서_확인한_태그>
+kubectl set image deployment/guestbook "web=ghcr.io/chanwoo03/guestbook:$IMAGE_TAG"
 kubectl rollout status deployment/guestbook
 ```
 
-`<...>`는 실제 태그로 바꾼다. 여기서는 쿠버네티스 배포가 아직 수동이다. 다음 주에 GitOps로 바꾼다.
+`IMAGE_TAG`는 main의 현재 커밋 앞 7자리다. Actions에 같은 태그의 이미지가 올라간 것을 확인한 뒤 적용한다. 여기서는 쿠버네티스 배포가 아직 수동이다. 다음 주에 GitOps로 바꾼다.
 
 ## 일부러 실패시키는 실습
 

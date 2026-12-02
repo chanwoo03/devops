@@ -84,22 +84,24 @@ kubectl get pods -w
 재시작이 보이면 `Ctrl+C`로 관찰을 끝내고 다음을 실행한다.
 
 ```bash
-kubectl describe pod <guestbook_Pod_이름>
+POD=$(kubectl get pods -l app=guestbook -o jsonpath='{.items[0].metadata.name}')
+kubectl describe pod "$POD"
 kubectl patch deployment guestbook -p '{"spec":{"template":{"spec":{"containers":[{"name":"web","livenessProbe":{"httpGet":{"path":"/healthz","port":5000},"initialDelaySeconds":5,"periodSeconds":10,"failureThreshold":3}}]}}}}'
 kubectl apply -f guestbook/k8s/deployment.yaml
 kubectl rollout status deployment/guestbook
 kubectl get pods
 ```
 
-Pod 이름은 `kubectl get pods` 결과에서 복사한다. 정상 경로로 다시 patch한 뒤 원본 YAML도 적용한다.
+정상 경로로 다시 patch한 뒤 원본 YAML도 적용한다.
 
 ## 문제를 찾는 순서
 
 ```bash
 kubectl get pods
-kubectl describe pod <guestbook_Pod_이름>
-kubectl logs <guestbook_Pod_이름>
-kubectl logs <guestbook_Pod_이름> --previous
+POD=$(kubectl get pods -l app=guestbook -o jsonpath='{.items[0].metadata.name}')
+kubectl describe pod "$POD"
+kubectl logs "$POD"
+kubectl logs "$POD" --previous
 kubectl get events --sort-by=.lastTimestamp
 ```
 

@@ -45,11 +45,12 @@ kubectl port-forward svc/guestbook 8080:80
 kubectl scale deployment guestbook --replicas=4
 kubectl get pods
 kubectl get pods --show-labels
-kubectl delete pod <guestbook_Pod_이름_하나>
+POD=$(kubectl get pods -l app=guestbook -o jsonpath='{.items[0].metadata.name}')
+kubectl delete pod "$POD"
 kubectl get pods -w
 ```
 
-Pod 이름은 `get pods`에서 복사한다. 4개로 다시 맞춰지면 `Ctrl+C`로 관찰을 끝낸다. 아래 명령은 Service 내부 주소로 요청을 보내는 교안 실습이다.
+`POD` 변수에는 현재 Pod 이름 하나가 들어간다. 4개로 다시 맞춰지면 `Ctrl+C`로 관찰을 끝낸다. 아래 명령은 Service 내부 주소로 요청을 보내는 교안 실습이다.
 
 ```bash
 kubectl run lb-check --rm -i --restart=Never --image=busybox:1.37 -- sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do wget -q -T 3 -O- http://guestbook/healthz; echo; done'

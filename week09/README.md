@@ -70,11 +70,12 @@ kubectl get deployments
 kubectl get replicasets
 kubectl get pods
 kubectl get deploy,rs,pods
-kubectl delete pod <위에서_확인한_Pod_이름>
+POD=$(kubectl get pods -l app=mynginx -o jsonpath='{.items[0].metadata.name}')
+kubectl delete pod "$POD"
 kubectl get pods -w
 ```
 
-`<...>` 부분은 실제 Pod 이름으로 바꾼다. 새 Pod가 생겨 다시 3개가 되면 `Ctrl+C`를 누른다.
+`POD` 변수에는 현재 Deployment의 Pod 이름 하나를 넣었다. 새 Pod가 생겨 다시 3개가 되면 `Ctrl+C`를 누른다.
 
 ```bash
 kubectl scale deployment mynginx --replicas=5
