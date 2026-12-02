@@ -1,37 +1,108 @@
-# 11주차 - 쿠버네티스 설정과 상태 점검
+# 11주차 - 설정과 상태 점검
 
-## 공부한 내용
+방명록 제목과 색상은 ConfigMap, Redis 비밀번호는 Secret으로 분리한다. 지금 저장소에 `configmap.yaml`, `redis.yaml`, `deployment.yaml`은 있다. 비밀번호 파일만 로컬에서 만든다.
 
-- ConfigMap은 제목, 색상 같은 일반 설정을 저장하는 것.
-- Secret은 비밀번호 같은 값을 따로 관리하는 것. 이름이 Secret이어도 base64는 암호화가 아님.
-- 환경 변수로 넣은 설정은 ConfigMap만 바꾼다고 바로 반영되지 않음. Pod가 새로 시작하면서 값을 읽음.
-- 방명록 Pod들이 같은 Redis를 사용하면 서로 같은 글을 볼 수 있음.
-- readiness는 요청을 받을 준비가 됐는지, liveness는 컨테이너를 다시 시작해야 하는지 검사함.
-- requests는 배치할 때 고려하는 자원량, limits는 자원 사용 제한.
-
-## 주요 명령어
-
-설정 파일은 `guestbook/k8s/`에 있음.
+## ConfigMap, Secret, Redis
 
 ```bash
-kubectl apply -f k8s/configmap.yaml
-kubectl apply -f k8s/secret.yaml
-kubectl apply -f k8s/redis.yaml
-kubectl apply -f k8s/deployment.yaml
+cd ~/devops
+cp guestbook/k8s/secret.yaml.example guestbook/k8s/secret.yaml
+nano guestbook/k8s/secret.yaml
+cat guestbook/k8s/configmap.yaml
+cat guestbook/k8s/redis.yaml
+cat guestbook/k8s/deployment.yaml
+git check-ignore guestbook/k8s/secret.yaml
+kubectl apply -f guestbook/k8s/configmap.yaml
+kubectl apply -f guestbook/k8s/secret.yaml
 kubectl get cm,secret
-
-# 환경 변수에 새 설정 반영
-kubectl rollout restart deployment/guestbook
+kubectl apply -f guestbook/k8s/redis.yaml
+kubectl get pods,svc
+kubectl apply -f guestbook/k8s/deployment.yaml
+kubectl apply -f guestbook/k8s/service.yaml
 kubectl rollout status deployment/guestbook
-kubectl get pods
 kubectl logs -l app=guestbook --tail=20
 ```
 
-## 정리
+`secret.yaml`의 `CHANGE_ME`는 실습용 비밀번호로 바꾼다. Redis와 방명록이 같은 Secret을 읽는다. `git check-ignore`에 경로가 나오면 Git에서 제외된 상태다. 비밀번호는 README나 커밋에 적지 않는다.
 
-readiness가 실패하면 `READY 0/1`이 되고 Service의 요청 대상에서 빠짐. 재시작하는 것은 아님.
-liveness가 계속 실패하면 컨테이너가 재시작되면서 `RESTARTS`가 올라감.
+```bash
+kubectl get secret guestbook-secret -o jsonpath='{.data.REDIS_PASSWORD}' | base64 -d; echo
+kubectl exec deployment/guestbook -- printenv APP_TITLE THEME_COLOR REDIS_HOST
+```
 
-오류 확인 순서는 `get pods` → `describe pod`의 Events → `logs`.
-계속 재시작할 때는 `logs --previous`로 이전 로그를 볼 수 있음.
-Secret도 디코딩하면 값이 보이기 때문에 실제 비밀번호가 들어 있는 파일은 Git에 올리면 안 됨.
+첫 명령은 내 터미널에 비밀번호를 출력하므로 혼자 확인할 때만 실행한다. base64는 암호화가 아니다.
+
+## 설정을 바꿔 보기
+
+```bash
+kubectl edit configmap guestbook-config
+kubectl rollout restart deployment/guestbook
+kubectl rollout status deployment/guestbook
+kubectl get pods
+```
+
+제목이나 색상을 바꾸고 Pod를 다시 띄워야 환경 변수에 새 값이 들어간다. 편집 실습 뒤에는 파일에 적힌 값으로 돌린다.
+
+```bash
+kubectl apply -f guestbook/k8s/configmap.yaml
+kubectl rollout restart deployment/guestbook
+kubectl rollout status deployment/guestbook
+```
+
+## /healthz, /readyz와 probe
+
+`guestbook/k8s/deployment.yaml`에는 liveness `/healthz`와 readiness `/readyz`를 넣었다. liveness가 실패하면 컨테이너를 다시 시작하고, readiness가 실패하면 Service가 그 Pod로 요청을 보내지 않는다.
+
+```bash
+kubectl exec deploy/guestbook -- python -c "import urllib.request as u; print(u.urlopen('http://localhost:5000/healthz').read())"
+kubectl exec deploy/guestbook -- python -c "import urllib.request as u; print(u.urlopen('http://localhost:5000/readyz').read())"
+kubectl get pods
+kubectl describe deployment guestbook
+```
+
+readiness 실패를 보려고 Redis를 잠시 0개로 만든다. 다른 터미널에서 `kubectl get pods -w`로 보면 `READY 0/1`이 보일 수 있다. 확인 뒤 바로 1개로 되돌린다.
+
+```bash
+kubectl scale deployment redis --replicas=0
+kubectl get pods
+kubectl get endpointslices -l kubernetes.io/service-name=guestbook -o yaml
+kubectl run ready-check --rm -i --restart=Never --image=busybox:1.37 -- wget -T 3 -O- http://guestbook/
+kubectl scale deployment redis --replicas=1
+kubectl rollout status deployment/redis
+kubectl get pods
+```
+
+`ready-check`의 접속 실패는 이 실험에서는 예상한 결과다.
+
+이번에는 일부러 없는 probe 경로를 넣는다. `RESTARTS`가 올라가는 것을 본 뒤 원래 YAML로 돌린다.
+
+```bash
+kubectl patch deployment guestbook -p '{"spec":{"template":{"spec":{"containers":[{"name":"web","livenessProbe":{"httpGet":{"path":"/devops","port":5000},"periodSeconds":5,"failureThreshold":2}}]}}}}'
+kubectl get pods -w
+```
+
+재시작이 보이면 `Ctrl+C`로 관찰을 끝내고 다음을 실행한다.
+
+```bash
+kubectl describe pod <guestbook_Pod_이름>
+kubectl patch deployment guestbook -p '{"spec":{"template":{"spec":{"containers":[{"name":"web","livenessProbe":{"httpGet":{"path":"/healthz","port":5000},"initialDelaySeconds":5,"periodSeconds":10,"failureThreshold":3}}]}}}}'
+kubectl apply -f guestbook/k8s/deployment.yaml
+kubectl rollout status deployment/guestbook
+kubectl get pods
+```
+
+Pod 이름은 `kubectl get pods` 결과에서 복사한다. 정상 경로로 다시 patch한 뒤 원본 YAML도 적용한다.
+
+## 문제를 찾는 순서
+
+```bash
+kubectl get pods
+kubectl describe pod <guestbook_Pod_이름>
+kubectl logs <guestbook_Pod_이름>
+kubectl logs <guestbook_Pod_이름> --previous
+kubectl get events --sort-by=.lastTimestamp
+```
+
+`get pods`에서 상태를 보고, `describe`의 Events에서 이유를 찾고, `logs`에서 앱 오류를 확인한다. `--previous`는 재시작한 컨테이너의 이전 로그를 볼 때 쓴다.
+
+프로젝트에서는 방명록을 계속 사용한다. 도구를 쓴 이유와 직접 겪은 오류의 증상, 확인 명령, 원인, 해결 결과를 짧게 기록한다.
